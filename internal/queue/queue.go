@@ -203,7 +203,6 @@ func (q *Queue) Remove() (Item, bool) {
 		return Item{}, false
 	}
 	i := q.nodes[q.head]
-	q.nodes[q.head] = Item{} // clear to avoid memory leak
 	q.head = (q.head + 1) % len(q.nodes)
 	q.cnt--
 	q.size -= len(i.Data)

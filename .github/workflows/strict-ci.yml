@@ -1,0 +1,88 @@
+# Fork-only strict test run (never sent upstream).
+# Runs the project's own test command twice: "normal" as upstream runs it, and
+# "strict" with the race detector plus a goroutine-leak check (go.uber.org/goleak)
+# injected into every test package in this CI job only.
+name: strict-ci
+
+on:
+  push:
+    branches: ["pc/strict-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TEST_ROOT: "."
+  NORMAL_CMD: "go test -race -timeout 20m -tags integration $(go list ./... | grep -v /_examples/)"
+  STRICT_CMD: "go test -race -timeout 25m -tags integration $(go list ./... | grep -v /_examples/)"
+  GOFLAGS: "-tags=integration"
+
+jobs:
+  test:
+    name: ${{ matrix.mode }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [normal, strict]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: start services
+        env:
+          REDIS_VERSION: "8"
+          VALKEY_VERSION: "9"
+        run: docker compose up -d --wait
+
+      - name: inject goleak (strict only)
+        if: matrix.mode == 'strict'
+        working-directory: ${{ env.TEST_ROOT }}
+        run: |
+          set -euo pipefail
+          go get go.uber.org/goleak@v1.3.0
+          modroot=$(dirname "$(go env GOMOD)")
+          : > "$RUNNER_TEMP/goleak-report.txt"
+          for dir in $(go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.Dir}}{{end}}' ./...); do
+            tm=$(grep -l '^func TestMain(' "$dir"/*_test.go 2>/dev/null | head -1 || true)
+            if [ -n "$tm" ]; then
+              pkg=$(sed -n 's/^package \([A-Za-z0-9_]*\).*/\1/p' "$tm" | head -1)
+              if grep -q 'os\.Exit(' "$tm"; then
+                # Route the existing TestMain's exit through a leak check that runs
+                # after its own cleanup; a non-zero code passes through unchanged.
+                sed -i 's/\bos\.Exit(/strictLeakExit(/g' "$tm"
+                printf '\nvar _ = os.Exit\n' >> "$tm"
+                printf 'package %s\n\nimport (\n\t"fmt"\n\t"os"\n\n\t"go.uber.org/goleak"\n)\n\nfunc strictLeakExit(code int) {\n\tif code == 0 {\n\t\tif err := goleak.Find(); err != nil {\n\t\t\tfmt.Fprintf(os.Stderr, "goleak: errors on successful test run: %%v\\n", err)\n\t\t\tcode = 1\n\t\t}\n\t}\n\tos.Exit(code)\n}\n' "$pkg" > "$dir/zz_strict_goleak_test.go"
+                echo "wrapped-testmain $dir" >> "$RUNNER_TEMP/goleak-report.txt"
+              else
+                echo "skipped-testmain-without-os.Exit $dir" >> "$RUNNER_TEMP/goleak-report.txt"
+              fi
+            else
+              first=$(ls "$dir"/*_test.go | head -1)
+              pkg=$(sed -n 's/^package \([A-Za-z0-9_]*\).*/\1/p' "$first" | head -1)
+              printf 'package %s\n\nimport (\n\t"testing"\n\n\t"go.uber.org/goleak"\n)\n\nfunc TestMain(m *testing.M) {\n\tgoleak.VerifyTestMain(m)\n}\n' "$pkg" > "$dir/zz_strict_goleak_test.go"
+              echo "injected $dir" >> "$RUNNER_TEMP/goleak-report.txt"
+            fi
+          done
+          (cd "$modroot" && if [ -d vendor ]; then go mod vendor; fi)
+          cat "$RUNNER_TEMP/goleak-report.txt"
+
+      - name: test (${{ matrix.mode }})
+        working-directory: ${{ env.TEST_ROOT }}
+        run: |
+          set -o pipefail
+          if [ "${{ matrix.mode }}" = strict ]; then cmd="$STRICT_CMD"; else cmd="$NORMAL_CMD"; fi
+          echo "+ $cmd"
+          bash -c "$cmd" 2>&1 | tee "$RUNNER_TEMP/test.log"
+
+      - name: failure digest
+        if: failure()
+        run: |
+          grep -nE '^(--- FAIL|FAIL|WARNING: DATA RACE|goleak:|panic:)|leaks? found|Goroutine [0-9]+ in state' "$RUNNER_TEMP/test.log" | head -200 || true

@@ -60,7 +60,7 @@ local function add_history(
         local prev_version_epoch = prev_version_values[2]
         local current_offset = prev_version_values[3]
         if prev_version then
-            if (version_epoch == "" or version_epoch == prev_version_epoch) and (tonumber(prev_version) >= tonumber(version)) then
+            if (version_epoch == "" or version_epoch == prev_version_epoch) and not version_newer(version, prev_version) then
                 -- Suppressed: return current offset without incrementing
                 local offset_num = 0
                 if current_offset then

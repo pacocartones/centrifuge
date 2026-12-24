@@ -1018,7 +1018,7 @@ func (b *RedisBroker) publish(ctx context.Context, s *shardWrapper, ch string, d
 
 	version := "0"
 	if opts.Version > 0 {
-		version = strconv.Itoa(int(opts.Version))
+		version = strconv.FormatInt(int64(opts.Version), 10) // Signed: see version_newer_fn.lua.
 	}
 	versionEpoch := opts.VersionEpoch
 

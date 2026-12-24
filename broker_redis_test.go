@@ -5,6 +5,7 @@ package centrifuge
 import (
 	"context"
 	"fmt"
+	"math"
 	"math/rand"
 	"net"
 	"os"
@@ -510,6 +511,58 @@ func TestRedisBrokerPublishSkipOldVersion(t *testing.T) {
 			})
 			require.NoError(t, err)
 			require.Equal(t, 2, len(pubs))
+		})
+	}
+}
+
+// largeVersions are pairs of versions, the second one higher, which a Lua number
+// can't tell apart, or are in the wrong order once converted to int64.
+var largeVersions = [][2]uint64{
+	{1 << 53, 1<<53 + 1},
+	{9999999999999999, 10000000000000000}, // More digits.
+	{1<<63 - 1, 1 << 63},
+	{math.MaxUint64 - 9999999999999999, math.MaxUint64 - 9999999999999998}, // Fewer digits as int64.
+	{math.MaxUint64 - 1, math.MaxUint64},
+}
+
+func TestRedisBrokerPublishLargeVersions(t *testing.T) {
+	t.Parallel()
+	for _, tt := range historyRedisTests {
+		if !tt.UseStreams {
+			continue // Versions are not implemented for lists.
+		}
+		t.Run(tt.Name, func(t *testing.T) {
+			node := testNode(t)
+			b := newTestRedisBroker(t, node, tt.UseStreams, tt.UseCluster, tt.Port)
+			defer func() { _ = node.Shutdown(context.Background()) }()
+			defer stopRedisBroker(b)
+
+			publish := func(channel string, version uint64) bool {
+				res, err := b.Publish(context.Background(), channel, testPublicationData(), PublishOptions{
+					HistorySize: 10, HistoryTTL: time.Minute, Version: version,
+				})
+				require.NoError(t, err)
+				return !res.Suppressed
+			}
+			for _, versions := range largeVersions {
+				channel := uuid.NewString()
+				older, newer := versions[0], versions[1]
+				require.True(t, publish(channel, older), "version %d", older)
+				require.True(t, publish(channel, newer), "version %d after %d is suppressed", newer, older)
+				require.False(t, publish(channel, newer), "version %d is published twice", newer)
+				require.False(t, publish(channel, older), "version %d after %d is published", older, newer)
+			}
+
+			// Versions from 1<<63 on are stored as negative numbers. Nodes of other
+			// releases do the same, so this must not change.
+			channel := uuid.NewString()
+			require.True(t, publish(channel, 1<<63))
+			require.False(t, publish(channel, 1<<62), "version %d after %d is published", uint64(1<<62), uint64(1<<63))
+			require.True(t, publish(channel, 1<<63+1))
+			s := b.getShard(channel).shard
+			stored, err := s.client.Do(context.Background(), s.client.B().Hget().Key(string(b.historyMetaKey(s, channel))).Field("v").Build()).ToString()
+			require.NoError(t, err)
+			require.Equal(t, "-9223372036854775807", stored)
 		})
 	}
 }

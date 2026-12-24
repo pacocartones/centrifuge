@@ -640,6 +640,37 @@ func TestRedisMapBroker_VersionedPublishing(t *testing.T) {
 	})
 }
 
+func TestRedisMapBroker_LargeVersions(t *testing.T) {
+	t.Parallel()
+	runMapBrokerTest(t, func(t *testing.T, mb redisMapBrokerFactory) {
+		node, _ := New(Config{})
+		broker := mb.make(t, node)
+		ctx := context.Background()
+
+		publish := func(channel string, version uint64) SuppressReason {
+			res, err := broker.Publish(ctx, channel, "key", MapPublishOptions{Data: []byte("{}"), Version: version})
+			require.NoError(t, err)
+			return res.SuppressReason
+		}
+		remove := func(channel string, version uint64) SuppressReason {
+			res, err := broker.Remove(ctx, channel, "key", MapRemoveOptions{Version: version})
+			require.NoError(t, err)
+			return res.SuppressReason
+		}
+		for _, versions := range largeVersions {
+			channel := randomChannel("test_large_versions")
+			older, newer := versions[0], versions[1]
+			require.Equal(t, SuppressReasonNone, publish(channel, older), "version %d", older)
+			require.Equal(t, SuppressReasonNone, publish(channel, newer), "version %d after %d is suppressed", newer, older)
+			require.Equal(t, SuppressReasonVersion, publish(channel, newer), "version %d is published twice", newer)
+			require.Equal(t, SuppressReasonVersion, publish(channel, older), "version %d after %d is published", older, newer)
+			require.Equal(t, SuppressReasonVersion, remove(channel, older), "version %d removes %d", older, newer)
+			require.Equal(t, SuppressReasonNone, remove(channel, newer), "version %d doesn't remove itself", newer)
+			require.Equal(t, SuppressReasonVersion, publish(channel, older), "version %d after the removal with %d is published", older, newer)
+		}
+	})
+}
+
 // TestRedisMapBroker_PerKeyVersion tests that version tracking is per-key independent.
 func TestRedisMapBroker_PerKeyVersion(t *testing.T) {
 	t.Parallel()

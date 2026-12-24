@@ -385,8 +385,8 @@ if meta_key ~= '' then
         end
         if prev_version then
             -- A removal with the version of the entry removes it.
-            local newer = tonumber(prev_version) > tonumber(version)
-                or (is_leave ~= "1" and tonumber(prev_version) == tonumber(version))
+            local newer = version_newer(prev_version, version)
+                or (is_leave ~= "1" and prev_version == version)
             if (version_epoch == "" or version_epoch == prev_version_epoch) and newer then
                 -- Suppressed: return current offset without incrementing
                 local current_offset = redis.call("hget", meta_key, "s") or 0

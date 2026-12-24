@@ -10,6 +10,9 @@ import (
 // publication and hand them over. The Go side joins them into the script it
 // sends, so Redis receives one self-contained program as it always has.
 var (
+	//go:embed internal/redis_lua/version_newer_fn.lua
+	versionNewerFnSource string
+
 	//go:embed internal/redis_lua/broker_history_add_stream_fn.lua
 	addHistoryStreamFnSource string
 
@@ -24,7 +27,7 @@ var (
 )
 
 // addHistoryStreamSource is the script publishing one publication with history.
-var addHistoryStreamSource = addHistoryStreamFnSource + "\n" + addHistoryStreamCallSource
+var addHistoryStreamSource = versionNewerFnSource + "\n" + addHistoryStreamFnSource + "\n" + addHistoryStreamCallSource
 
 // publishIdempotentSource is the script publishing one publication whose result
 // is remembered against a retry.

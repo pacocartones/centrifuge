@@ -295,7 +295,7 @@ func NewRedisMapBroker(n *Node, conf RedisMapBrokerConfig) (*RedisMapBroker, err
 		conf:                conf,
 		shards:              shardWrappers,
 		partitionTags:       partitionTags,
-		addScript:           newLineageScript("map_add", lineageMapHelpers+brokerStatePublishScriptSource, conf.LoadSHA1),
+		addScript:           newLineageScript("map_add", lineageMapHelpers+versionNewerFnSource+brokerStatePublishScriptSource, conf.LoadSHA1),
 		readOrderedScript:   newLineageScript("map_read_ordered", lineageMapHelpers+brokerStateReadOrderedScriptSource, conf.LoadSHA1),
 		readUnorderedScript: newLineageScript("map_read_unordered", lineageMapHelpers+brokerStateReadUnorderedScriptSource, conf.LoadSHA1),
 		readStreamScript:    newLineageScript("map_read_stream", lineageMapHelpers+brokerStateReadStreamScriptSource, conf.LoadSHA1),

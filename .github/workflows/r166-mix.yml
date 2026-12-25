@@ -1,0 +1,38 @@
+name: r166-mix
+on:
+  push:
+    branches: [pc/r166-cf-IR1-mix]
+permissions:
+  contents: read
+jobs:
+  mix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      redis:
+        image: redis:8
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: tools, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: base, ref: 1fd72485457c4741b386d426a27ece39d0853b96, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: head, ref: 1a63b8c456fdd740987e94936f5e43176bdf91bb, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: v0.40.1, repository: centrifugal/centrifuge, ref: v0.40.1, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: v0.39.0, repository: centrifugal/centrifuge, ref: v0.39.0, persist-credentials: false}
+      - uses: actions/setup-go@v7
+        with: {go-version: "1.27", cache-dependency-path: head/go.sum}
+      - name: Build
+        run: |
+          for v in base head v0.40.1 v0.39.0; do
+            mkdir -p $v/zzmix && cp tools/main.go.txt $v/zzmix/main.go
+            (cd $v && git log -1 --format="$v %H" && go build -o ../bin-$v ./zzmix) &
+          done
+          wait
+          (cd head && CGO_ENABLED=0 GOARCH=386 go build -o ../bin-head386 ./zzmix)
+          ls bin-*
+      - name: Mix
+        run: bash tools/run.sh

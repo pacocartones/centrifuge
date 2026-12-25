@@ -1,0 +1,65 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/centrifugal/centrifuge"
+	"github.com/prometheus/client_golang/prometheus"
+)
+
+// One publication by one node: main <redis|lists|memory> <prefix> <step>...
+// A step is n (no history), h (with history) or t (no history, result TTL 500 ms).
+func main() {
+	kind, prefix := os.Args[1], os.Args[2]
+	n, err := centrifuge.New(centrifuge.Config{})
+	check(err)
+	if kind != "memory" {
+		s, err := centrifuge.NewRedisShard(n, centrifuge.RedisShardConfig{Address: "127.0.0.1:6379"})
+		check(err)
+		b, err := centrifuge.NewRedisBroker(n, centrifuge.RedisBrokerConfig{
+			Shards: []*centrifuge.RedisShard{s}, Prefix: prefix, UseLists: kind == "lists",
+		})
+		check(err)
+		n.SetBroker(b)
+	}
+	check(n.Run())
+	var out []string
+	for _, step := range os.Args[3:] {
+		opts := []centrifuge.PublishOption{centrifuge.WithIdempotencyKey("k")}
+		switch step {
+		case "h":
+			opts = append(opts, centrifuge.WithHistory(10, time.Minute))
+		case "t":
+			opts = append(opts, centrifuge.WithIdempotentResultTTL(500*time.Millisecond))
+		}
+		res, err := n.Publish("ch", []byte(`{}`), opts...)
+		if err != nil {
+			out = append(out, "error("+err.Error()+")")
+			continue
+		}
+		out = append(out, fmt.Sprintf("suppressed=%t reason=%q offset=%d epoch=%t", res.Suppressed, res.SuppressReason, res.Offset, res.Epoch != ""))
+	}
+	h, err := n.History("ch", centrifuge.WithLimit(-1))
+	check(err)
+	count := 0.0
+	mfs, err := prometheus.DefaultGatherer.Gather()
+	check(err)
+	for _, mf := range mfs {
+		if strings.HasSuffix(mf.GetName(), "broker_publish_suppressed_count") && !strings.Contains(mf.GetName(), "map_broker") {
+			for _, m := range mf.GetMetric() {
+				count += m.GetCounter().GetValue()
+			}
+		}
+	}
+	fmt.Printf("%s | history %d | counter %g\n", strings.Join(out, " ; "), len(h.Publications), count)
+}
+
+func check(err error) {
+	if err != nil {
+		fmt.Println("FATAL", err)
+		os.Exit(1)
+	}
+}

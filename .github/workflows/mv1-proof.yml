@@ -1,0 +1,64 @@
+name: mv1-proof
+on:
+  push:
+    branches: [pc/caza-162-MV1-proof]
+permissions:
+  contents: read
+jobs:
+  leg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: red, ref: 7845dcd4de57c37115d5326b6cab56eeccef4303, count: 10, mutate: "true"}
+          - {name: green, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 10, mutate: "true"}
+          - {name: revert, ref: 93d3d447f8678502054e07ad7af1e889965e5cac, count: 10, mutate: "true"}
+          - {name: m-never, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 1, mutate: "sed -i 's/if version > 0 {/if false {/' internal/memstream/stream.go"}
+          - {name: m-first-only, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 1, mutate: "sed -i 's/if version > 0 {/if version > 0 \&\& s.version.Version == 0 {/' internal/memstream/stream.go"}
+          - {name: m-above-one, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 1, mutate: "sed -i 's/if version > 0 {/if version > 2 {/' internal/memstream/stream.go"}
+          - {name: m-epoch-lost, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 1, mutate: "sed -i 's/^\\treturn s.top, nil/\\ts.version.Epoch = versionEpoch\\n\\treturn s.top, nil/' internal/memstream/stream.go"}
+          - {name: cases-base, ref: 77b53782ce3be07e1b3e9a5267602a2a4f8f1d9e, count: 0, mutate: "true"}
+          - {name: cases-green, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 0, mutate: "true"}
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: tools, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "${{ matrix.ref }}", persist-credentials: false}
+      - uses: actions/setup-go@v7
+        with: {go-version: "1.27", cache-dependency-path: src/go.sum}
+      - name: Mutate
+        run: |
+          cd src
+          ${{ matrix.mutate }}
+          git diff
+          test -z "$(gofmt -l broker_memory*.go internal/memstream | tee /dev/stderr)"
+          case "${{ matrix.name }}" in m-*) ! git diff --quiet;; esac
+      - name: Test
+        if: matrix.count != 0
+        run: |
+          cd src
+          go vet . ./internal/memstream
+          go test -race -count=${{ matrix.count }} -run '^TestMemoryBrokerPublishWithoutVersionKeepsVersion$' . > out.txt 2>&1 || code=$?
+          echo "PASS $(grep -c '^ok' out.txt) FAIL $(grep -c '^--- FAIL' out.txt)"
+          grep -h '^--- \|Messages:' out.txt | sed 's/([0-9.]*s)//' | sort | uniq -c
+          tail -40 out.txt
+          exit ${code:-0}
+      - name: Memory tests
+        if: matrix.name == 'red' || matrix.name == 'green'
+        run: |
+          cd src
+          go test -race -count=1 ./internal/memstream
+          go test -race -count=1 -skip '^TestMemoryBrokerPublishWithoutVersionKeepsVersion$' -run 'Memory|Broker|History|Version|Recover' .
+      - name: Cases
+        if: matrix.count == 0
+        run: |
+          cd src
+          cp ../tools/probe/zz_cases_test.go .
+          docker compose up -d --wait
+          go test -tags integration -count=1 -run '^TestZZCases$' -v . > out.txt 2>&1 || true
+          grep -v '^CASE' out.txt | tail -20
+          grep '^CASE' out.txt | sort
+          grep -q '^ok' out.txt

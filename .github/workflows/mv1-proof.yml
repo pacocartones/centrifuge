@@ -1,7 +1,7 @@
 name: mv1-proof
 on:
   push:
-    branches: [pc/caza-162-MV1-proof]
+    branches: [pc/caza-162-MV1-proof-2]
 permissions:
   contents: read
 jobs:
@@ -12,15 +12,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: red, ref: 7845dcd4de57c37115d5326b6cab56eeccef4303, count: 10}
-          - {name: green, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 10}
-          - {name: revert, ref: 93d3d447f8678502054e07ad7af1e889965e5cac, count: 10}
-          - {name: m-never, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 1}
-          - {name: m-first-only, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 1}
-          - {name: m-above-two, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 1}
-          - {name: m-epoch-lost, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 1}
+          - {name: red, ref: 89b4ffb02916f768d09566fb778d6f46e35c4cc3, count: 10}
+          - {name: green, ref: eb81103f767230db3c5978cce0bb27ba72d7e8ae, count: 10}
+          - {name: revert, ref: ae1dad8d53a49fdf667901b3c5a4db2324682c03, count: 10}
+          - {name: m-never, ref: eb81103f767230db3c5978cce0bb27ba72d7e8ae, count: 1}
+          - {name: m-first-only, ref: eb81103f767230db3c5978cce0bb27ba72d7e8ae, count: 1}
+          - {name: m-above-two, ref: eb81103f767230db3c5978cce0bb27ba72d7e8ae, count: 1}
+          - {name: m-epoch-lost, ref: eb81103f767230db3c5978cce0bb27ba72d7e8ae, count: 1}
           - {name: cases-base, ref: 77b53782ce3be07e1b3e9a5267602a2a4f8f1d9e, count: 0}
-          - {name: cases-green, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 0}
+          - {name: cases-green, ref: eb81103f767230db3c5978cce0bb27ba72d7e8ae, count: 0}
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v7

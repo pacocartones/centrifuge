@@ -12,15 +12,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: red, ref: 7845dcd4de57c37115d5326b6cab56eeccef4303, count: 10, mutate: "true"}
-          - {name: green, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 10, mutate: "true"}
-          - {name: revert, ref: 93d3d447f8678502054e07ad7af1e889965e5cac, count: 10, mutate: "true"}
-          - {name: m-never, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 1, mutate: "sed -i 's/if version > 0 {/if false {/' internal/memstream/stream.go"}
-          - {name: m-first-only, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 1, mutate: "sed -i 's/if version > 0 {/if version > 0 \&\& s.version.Version == 0 {/' internal/memstream/stream.go"}
-          - {name: m-above-one, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 1, mutate: "sed -i 's/if version > 0 {/if version > 2 {/' internal/memstream/stream.go"}
-          - {name: m-epoch-lost, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 1, mutate: "sed -i 's/^\\treturn s.top, nil/\\ts.version.Epoch = versionEpoch\\n\\treturn s.top, nil/' internal/memstream/stream.go"}
-          - {name: cases-base, ref: 77b53782ce3be07e1b3e9a5267602a2a4f8f1d9e, count: 0, mutate: "true"}
-          - {name: cases-green, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 0, mutate: "true"}
+          - {name: red, ref: 7845dcd4de57c37115d5326b6cab56eeccef4303, count: 10}
+          - {name: green, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 10}
+          - {name: revert, ref: 93d3d447f8678502054e07ad7af1e889965e5cac, count: 10}
+          - {name: m-never, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 1}
+          - {name: m-first-only, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 1}
+          - {name: m-above-two, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 1}
+          - {name: m-epoch-lost, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 1}
+          - {name: cases-base, ref: 77b53782ce3be07e1b3e9a5267602a2a4f8f1d9e, count: 0}
+          - {name: cases-green, ref: 35d9b7bcdaf3347d28a6dc8e6dc43b6688bbb833, count: 0}
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v7
@@ -32,10 +32,8 @@ jobs:
       - name: Mutate
         run: |
           cd src
-          ${{ matrix.mutate }}
-          git diff
+          bash ../tools/probe/mutate.sh ${{ matrix.name }}
           test -z "$(gofmt -l broker_memory*.go internal/memstream | tee /dev/stderr)"
-          case "${{ matrix.name }}" in m-*) ! git diff --quiet;; esac
       - name: Test
         if: matrix.count != 0
         run: |

@@ -1,0 +1,69 @@
+name: caza-194-proof
+on:
+  push:
+    branches: [pc/caza-194-proof-1]
+permissions:
+  contents: read
+jobs:
+  leg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: IR1-red, ref: 93caf65f89e21cbe38602f2635379a5113c46179, count: 10, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub)$'}
+          - {name: IR1-green, ref: f1e91f850ab812734fa354e74a33e33f2d59ea50, count: 10, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub)$'}
+          - {name: IR1-revert, ref: f0d8ecbe6f05d94cdcb5c2f40c3900286f518728, count: 10, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub)$'}
+          - {name: RS1-red, ref: 0f4123fa5ba3199d7b7ec2484439bccfd2815c5e, count: 10, run: '^(TestRedisMapBroker_ReadStream_Table|TestMemoryMapBroker_ReadStream_Table)$'}
+          - {name: RS1-green, ref: 168071c75c524debc709d87c3d10082ad59be5bd, count: 10, run: '^(TestRedisMapBroker_ReadStream_Table|TestMemoryMapBroker_ReadStream_Table)$'}
+          - {name: RS1-revert, ref: 1e74387465cecf088c916ac0723f684559879e79, count: 10, run: '^(TestRedisMapBroker_ReadStream_Table|TestMemoryMapBroker_ReadStream_Table)$'}
+          - {name: IR1-m-always, ref: f1e91f850ab812734fa354e74a33e33f2d59ea50, count: 1, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub)$'}
+          - {name: IR1-m-no-reason, ref: f1e91f850ab812734fa354e74a33e33f2d59ea50, count: 1, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub)$'}
+          - {name: IR1-m-inverted, ref: f1e91f850ab812734fa354e74a33e33f2d59ea50, count: 1, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub)$'}
+          - {name: RS1-m-two, ref: 168071c75c524debc709d87c3d10082ad59be5bd, count: 1, run: '^(TestRedisMapBroker_ReadStream_Table|TestMemoryMapBroker_ReadStream_Table)$'}
+          - {name: cases-base, ref: 1fd72485457c4741b386d426a27ece39d0853b96, count: 0, run: 'x'}
+          - {name: cases-IR1, ref: f1e91f850ab812734fa354e74a33e33f2d59ea50, count: 0, run: 'x'}
+          - {name: cases-RS1, ref: 168071c75c524debc709d87c3d10082ad59be5bd, count: 0, run: 'x'}
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: tools, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "${{ matrix.ref }}", persist-credentials: false}
+      - uses: actions/setup-go@v7
+        with: {go-version: "1.27", cache-dependency-path: src/go.sum}
+      - name: Mutate and format
+        run: |
+          cd src
+          bash ../tools/probe/mutate.sh ${{ matrix.name }}
+          test -z "$(gofmt -l *.go | tee /dev/stderr)"
+      - name: Start services
+        run: |
+          cd src
+          docker compose up -d --wait || { sleep 5; docker compose up -d --wait; }
+      - name: Test
+        if: matrix.count != 0
+        run: |
+          cd src
+          go vet -tags integration .
+          go test -race -tags integration -count=${{ matrix.count }} -run '${{ matrix.run }}' . > out.txt 2>&1 || code=$?
+          echo "PASS $(grep -c '^ok' out.txt) FAIL $(grep -c '^--- FAIL' out.txt)"
+          grep -hE '^ *--- |Messages:|Error: ' out.txt | sed -E 's/\([0-9.]+s\)//' | cut -c1-200 | sort | uniq -c
+          tail -60 out.txt | cut -c1-400
+          exit ${code:-0}
+      - name: Tests of the area
+        if: endsWith(matrix.name, '-red') || endsWith(matrix.name, '-green')
+        run: |
+          cd src
+          go test -race -tags integration -count=1 -skip '${{ matrix.run }}' -run 'Idempot|RedisBroker|MemoryBroker|ReadStream|MapStream' .
+      - name: Cases
+        if: matrix.count == 0
+        run: |
+          cd src
+          cp ../tools/probe/zz_cases_test.go .
+          go test -tags integration -count=1 -run '^TestZZCases$' -v . > out.txt 2>&1 || code=$?
+          grep -E '^ *--- |^ok|^FAIL|Error' out.txt | head -40
+          test -f cases.txt || tail -60 out.txt
+          sort cases.txt
+          exit ${code:-0}

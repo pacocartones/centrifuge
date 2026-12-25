@@ -1,7 +1,7 @@
 name: caza-194-proof
 on:
   push:
-    branches: [pc/caza-194-proof-1]
+    branches: [pc/caza-194-proof-2]
 permissions:
   contents: read
 jobs:
@@ -12,19 +12,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: IR1-red, ref: 93caf65f89e21cbe38602f2635379a5113c46179, count: 10, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub)$'}
-          - {name: IR1-green, ref: f1e91f850ab812734fa354e74a33e33f2d59ea50, count: 10, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub)$'}
-          - {name: IR1-revert, ref: f0d8ecbe6f05d94cdcb5c2f40c3900286f518728, count: 10, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub)$'}
-          - {name: RS1-red, ref: 0f4123fa5ba3199d7b7ec2484439bccfd2815c5e, count: 10, run: '^(TestRedisMapBroker_ReadStream_Table|TestMemoryMapBroker_ReadStream_Table)$'}
-          - {name: RS1-green, ref: 168071c75c524debc709d87c3d10082ad59be5bd, count: 10, run: '^(TestRedisMapBroker_ReadStream_Table|TestMemoryMapBroker_ReadStream_Table)$'}
-          - {name: RS1-revert, ref: 1e74387465cecf088c916ac0723f684559879e79, count: 10, run: '^(TestRedisMapBroker_ReadStream_Table|TestMemoryMapBroker_ReadStream_Table)$'}
-          - {name: IR1-m-always, ref: f1e91f850ab812734fa354e74a33e33f2d59ea50, count: 1, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub)$'}
-          - {name: IR1-m-no-reason, ref: f1e91f850ab812734fa354e74a33e33f2d59ea50, count: 1, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub)$'}
-          - {name: IR1-m-inverted, ref: f1e91f850ab812734fa354e74a33e33f2d59ea50, count: 1, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub)$'}
-          - {name: RS1-m-two, ref: 168071c75c524debc709d87c3d10082ad59be5bd, count: 1, run: '^(TestRedisMapBroker_ReadStream_Table|TestMemoryMapBroker_ReadStream_Table)$'}
-          - {name: cases-base, ref: 1fd72485457c4741b386d426a27ece39d0853b96, count: 0, run: 'x'}
-          - {name: cases-IR1, ref: f1e91f850ab812734fa354e74a33e33f2d59ea50, count: 0, run: 'x'}
-          - {name: cases-RS1, ref: 168071c75c524debc709d87c3d10082ad59be5bd, count: 0, run: 'x'}
+          - {name: IR1-red, ref: c9d69b7214e67295c798b9dada860e55913ce43a, count: 10, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub|TestRedisBrokerIdempotentPublishDuringSlotMigration)$'}
+          - {name: IR1-green, ref: 1a63b8c456fdd740987e94936f5e43176bdf91bb, count: 10, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub|TestRedisBrokerIdempotentPublishDuringSlotMigration)$'}
+          - {name: IR1-revert, ref: 55a69a7a1027e9be54e2c1a7957e9c2d764e39c2, count: 10, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub|TestRedisBrokerIdempotentPublishDuringSlotMigration)$'}
+          - {name: RS1-red, ref: 17c2a699f7526a25ab6c99434a111639d5dd9fe3, count: 10, run: '^(TestRedisMapBroker_ReadStream_Table|TestMemoryMapBroker_ReadStream_Table)$'}
+          - {name: RS1-green, ref: e912187b33910c37d2e0d1d1b914e37bd6d258dd, count: 10, run: '^(TestRedisMapBroker_ReadStream_Table|TestMemoryMapBroker_ReadStream_Table)$'}
+          - {name: RS1-revert, ref: 671157d7f83382089955ab97d74dec5b75f7b081, count: 10, run: '^(TestRedisMapBroker_ReadStream_Table|TestMemoryMapBroker_ReadStream_Table)$'}
+          - {name: IR1-m-always, ref: 1a63b8c456fdd740987e94936f5e43176bdf91bb, count: 1, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub|TestRedisBrokerIdempotentPublishDuringSlotMigration)$'}
+          - {name: IR1-m-no-reason, ref: 1a63b8c456fdd740987e94936f5e43176bdf91bb, count: 1, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub|TestRedisBrokerIdempotentPublishDuringSlotMigration)$'}
+          - {name: IR1-m-inverted, ref: 1a63b8c456fdd740987e94936f5e43176bdf91bb, count: 1, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub|TestRedisBrokerIdempotentPublishDuringSlotMigration)$'}
+          - {name: RS1-m-two, ref: e912187b33910c37d2e0d1d1b914e37bd6d258dd, count: 1, run: '^(TestRedisMapBroker_ReadStream_Table|TestMemoryMapBroker_ReadStream_Table)$'}
+          - {name: IR1-m-nil, ref: 1a63b8c456fdd740987e94936f5e43176bdf91bb, count: 1, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub|TestRedisBrokerIdempotentPublishDuringSlotMigration)$'}
+          - {name: IR1-m-not-sharded, ref: 1a63b8c456fdd740987e94936f5e43176bdf91bb, count: 1, run: '^(TestRedisBrokerPublishIdempotent|TestRedisBrokerPublishNoPubSub|TestRedisBrokerIdempotentPublishDuringSlotMigration)$'}
+          - {name: RS1-m-only-one, ref: e912187b33910c37d2e0d1d1b914e37bd6d258dd, count: 1, run: '^(TestRedisMapBroker_ReadStream_Table|TestMemoryMapBroker_ReadStream_Table)$'}
+          - {name: cases-IR1, ref: 1a63b8c456fdd740987e94936f5e43176bdf91bb, count: 0, run: 'x'}
+          - {name: cases-RS1, ref: e912187b33910c37d2e0d1d1b914e37bd6d258dd, count: 0, run: 'x'}
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v7

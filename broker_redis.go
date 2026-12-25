@@ -989,12 +989,6 @@ func (b *RedisBroker) publish(ctx context.Context, s *shardWrapper, ch string, d
 		if err := resp.Error(); err != nil && !rueidis.IsRedisNil(err) {
 			return PublishResult{}, err
 		}
-		if resultExpire != "" {
-			// Only a remembered result is an array.
-			if _, err := resp.ToArray(); err == nil {
-				return PublishResult{Suppressed: true, SuppressReason: SuppressReasonIdempotency}, nil
-			}
-		}
 		return PublishResult{}, nil
 	}
 
